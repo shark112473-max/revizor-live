@@ -1,13 +1,11 @@
 
 (()=>{
-const r=RV, {app,esc,$,live,seed,main,quiz,find}=r;
+const r=RV, {app,esc,$,seed,site,find}=r;
 const aliases=['Лис','Ястреб','Панда','Рысь','Кит','Барс','Сова','Енот','Дельфин','Орёл','Ирбис','Тигр','Феникс'];
 const player=id=>({id,name:aliases[id],score:0,lane:1,progress:0,color:['#39f0c3','#fab53c','#df72fc','#66d4ff','#ff7764','#a6a2ff'][id%6]});
-const prefix='revizor-'+(live?'q':'a')+'-5-';
-const home=live?'#home':'#arcade';
-const bar=(title)=>`<div class="rv-crumb"><a href="${home}">← Выйти</a><b>${esc(title)}</b></div>`;
+const bar=(title,home='#home')=>`<div class="rv-crumb"><a href="${home}">← Выйти</a><b>${esc(title)}</b></div>`;
 function screen(title,text,task=''){
- app.innerHTML=bar(live?'Квиз':'Аркады')+`<section class="rv-panel"><h2>${esc(title)}</h2><p>${esc(text)}</p>${task}</section>`;scrollTo(0,0)
+ app.innerHTML=bar('Ревизор Live')+`<section class="rv-panel"><h2>${esc(title)}</h2><p>${esc(text)}</p>${task}</section>`;scrollTo(0,0)
 }
 let load3d;
 function prepare(g){
@@ -23,7 +21,7 @@ function match(s){
  if(signal.aborted)return;
  s.deck=r.deck(config.pack,config.seed,g.id==='fleet'?160:10);
  document.body.classList.add('in-match');window.RVSfx?.start(g.id);
- app.innerHTML=bar(g.title)+`<div class="rv-match"></div>`;s.el=$('.rv-match');scrollTo(0,0);
+ app.innerHTML=bar(g.title,g.quiz?'#quiz':'#arcade')+`<div class="rv-match"></div>`;s.el=$('.rv-match');scrollTo(0,0);
  if(g.quiz||g.id==='fleet'){
   const fx=document.createElement('button');const enabled=window.RVSfx?.enabled!==false;fx.textContent=enabled?'Звук ✓':'Звук ×';fx.className='rv-fx';fx.setAttribute('aria-pressed',String(enabled));
   fx.onclick=()=>{const on=fx.getAttribute('aria-pressed')!=='true';fx.setAttribute('aria-pressed',String(on));fx.textContent=on?'Звук ✓':'Звук ×';window.RVSfx?.wake();window.RVSfx?.enable(on)};
@@ -44,11 +42,12 @@ function start(config){
  screen('Готовим игру','Загружаем сцену…');
  prepare(g).then(()=>match({config,g,players,host:true,mode,me:0,signal,send(){}}))
 }
-function connect(config,pin=String(1000000+seed()%9000000),attempt=0){
+function connect(config,pin=String(1000000+seed()%9000000),attempt=0,legacy=false){
+ const prefix=legacy?'revizor-a-5-':'revizor-q-5-';
  const host=!!config, signal=r.signal;
  let peer,upstream,started=false,ready=false,closed=false,s=null,index=1;
  const clients=new Map();
- let people=host&&!live?[player(0)]:[];
+ let people=host&&!find(config.id).quiz?[player(0)]:[];
  const leave=()=>{if(!closed&&!host&&upstream?.open)tell(upstream,{k:'leave'})};
  const pageExit=e=>{if(!e.persisted)leave()};
  window.addEventListener('pagehide',pageExit);
@@ -66,13 +65,13 @@ function connect(config,pin=String(1000000+seed()%9000000),attempt=0){
  };
  const deadline=setTimeout(()=>{
    if(closed||signal.aborted)return;
-   if(!host&&attempt<3&&!config){cleanup();connect(null,pin,attempt+1);return}
+   if(!host&&attempt<3&&!config){cleanup();connect(null,pin,attempt+1,legacy);return}
    fail('Не удалось подключиться. Проверь сеть и повтори попытку.')
  },host?18500:[6300,7200,9000,12000][attempt]);
  signal.addEventListener('abort',cleanup,{once:true});
  function fail(msg){
    if(closed)return;cleanup();r.clear();
-   screen('Комната недоступна',msg,`<button class="btn" id="rv-retry">Повторить</button>${r.joinForm()}`);$('#rv-retry').onclick=()=>host?r.start(config):connect(null,pin)
+   screen('Комната недоступна',msg,`<button class="btn" id="rv-retry">Повторить</button>${r.joinForm()}`);$('#rv-retry').onclick=()=>host?r.start(config):connect(null,pin,0,legacy)
  }
  function tell(conn,obj){if(!closed&&conn?.open)conn.send(obj)}
  function send(obj,who){
@@ -84,14 +83,14 @@ function connect(config,pin=String(1000000+seed()%9000000),attempt=0){
  prepare(g).then(()=>{if(closed)return;match(s);if(s.ondata!==previous)for(const [data,n]of pending)s.ondata(data,n)})
  }
  function valid(cfg){
-   return cfg&&find(cfg.id)?.quiz===live&&Number.isInteger(cfg.seed)&&typeof cfg.pack==='string'&&(Object.hasOwn(ArenaData.packTitles,cfg.pack)||topics.some(t=>t.id===cfg.pack))&&(live?cfg.mode==='host':['duo','group'].includes(cfg.mode))
+   return cfg&&find(cfg.id)&&Number.isInteger(cfg.seed)&&typeof cfg.pack==='string'&&(Object.hasOwn(ArenaData.packTitles,cfg.pack)||topics.some(t=>t.id===cfg.pack))&&(find(cfg.id).quiz?cfg.mode==='host':cfg.mode==='duo'||(cfg.mode==='group'&&cfg.id!=='fleet'))
  }
  function broadcast(){clients.forEach((c,id)=>tell(c,{k:'list',ids:people.map(p=>p.id),id,config}));lobby(0)}
  function lobby(me){
-   const g=find(config.id),limit=live?12:config.mode==='duo'?2:6,min=live&&g.id!=='team'?1:2;
-   const link=(live?quiz:main)+'#join/'+pin,qr=qrcode(0,'M');qr.addData(link);qr.make();
-   app.innerHTML=bar(g.title)+`<section class="rv-lobby"><div><div class="rv-label">${host?'КОД КОМНАТЫ':'ТЫ В КОМНАТЕ'}</div><h1 id="rv-pin">${pin}</h1>${host?`<button class="btn yellow" id="rv-invite">Скопировать приглашение</button>`:`<p>Твой позывной — ${aliases[me]}. Ждём старта.</p>`}</div>${host?qr.createSvgTag(5,18):''}</section>
-   <section class="rv-panel"><h2>${live?'Ученики':'Игроки'} · ${people.length} из ${limit}</h2><div class="rv-pilots">${people.map((p,i)=>`<span>${p.name}${g.id==='team'?(i%2?' · Оранжевые':' · Синие'):''}${p.id===me?' (ты)':''}</span>`).join('')||'Пригласи участников'}</div>
+   const g=find(config.id),limit=g.quiz?12:config.mode==='duo'?2:6,min=g.quiz&&g.id!=='team'?1:2;
+   const link=site+'#join/'+pin,qr=qrcode(0,'M');qr.addData(link);qr.make();
+   app.innerHTML=bar(g.title,g.quiz?'#quiz':'#arcade')+`<section class="rv-lobby"><div><div class="rv-label">${host?'КОД КОМНАТЫ':'ТЫ В КОМНАТЕ'}</div><h1 id="rv-pin">${pin}</h1>${host?`<button class="btn yellow" id="rv-invite">Скопировать приглашение</button>`:`<p>Твой позывной — ${aliases[me]}. Ждём старта.</p>`}</div>${host?qr.createSvgTag(5,18):''}</section>
+   <section class="rv-panel"><h2>${g.quiz?'Ученики':'Игроки'} · ${people.length} из ${limit}</h2><div class="rv-pilots">${people.map((p,i)=>`<span>${p.name}${g.id==='team'?(i%2?' · Оранжевые':' · Синие'):''}${p.id===me?' (ты)':''}</span>`).join('')||'Пригласи участников'}</div>
    ${host?`<button class="btn" id="rv-launch" ${people.length<min||!ready?'disabled':''}>${ready?'Начать игру':'Готовим сцену…'}</button><p>Минимум ${min} ${min===1?'участник':'участника'}. Оставь вкладку открытой до конца игры. Отправляй приглашение только своим ученикам.</p>`:''}
    <small>Устройства связываются через WebRTC. В некоторых сетях соединение может быть ограничено.</small></section>`;
    if(host){
@@ -112,7 +111,7 @@ function connect(config,pin=String(1000000+seed()%9000000),attempt=0){
      let id;
      c.on('open',()=>{
        if(closed)return;
-       const max=live?12:config.mode==='duo'?1:5;
+       const max=find(config.id).quiz?12:config.mode==='duo'?1:5;
        if(started||clients.size>=max){tell(c,{k:'full'});setTimeout(()=>c.close(),500);return}
        id=1;while(clients.has(id))id++;
        people.push(player(id));c.lastSeen=performance.now();clients.set(id,c);broadcast()
@@ -146,6 +145,6 @@ function connect(config,pin=String(1000000+seed()%9000000),attempt=0){
    })
  }
 }
-r.start=start;r.join=pin=>connect(null,pin)
+r.start=start;r.join=(pin,legacy=false)=>connect(null,pin,0,legacy)
 })();
 

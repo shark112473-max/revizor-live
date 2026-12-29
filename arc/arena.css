@@ -67,3 +67,10 @@
 @media(max-width:620px){.rv-jumbo{padding:19px 19px 22px;background:linear-gradient(0deg,#230d47 0%,#230d47 22%,transparent 67%),url(../assets/host.webp) 70% 0/auto 80% no-repeat,#230d47}.rv-jumbo h1{font-size:30px;max-width:49%;margin:17px 0 25px}.rv-jumbo p{max-width:95%;text-shadow:0 2px 7px #190033}.rv-jumbo .rv-join{max-width:100%}.rv-jumbo small{font-size:10px}}
 @media(max-width:385px){.rv-jumbo h1{font-size:26px}.rv-jumbo .rv-join input{font-size:15px}}
 .rv-fx{background:#eae2ff;color:var(--primary);padding:6px 11px;font-weight:600;border-radius:10px;white-space:nowrap}.rv-fx[aria-pressed=false]{color:#474254;background:#eceaf3}.rv-crumb a{white-space:nowrap}
+
+.rv-main{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,36px)}
+.rv-main a{padding:6px 0;color:#51456f;border-bottom:3px solid transparent}
+.rv-main a:hover,.rv-main a[aria-current]{color:#5f35dc;border-color:currentColor}
+.rv-jumbo h1{max-width:7em}
+@media(max-width:760px){[data-live] .head{grid-template-rows:60px 42px}.rv-main{gap:22px}.rv-main a{font-size:14px}}
+@media(max-width:620px){.rv-jumbo h1{max-width:50%}}
